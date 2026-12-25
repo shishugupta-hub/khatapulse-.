@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KhataPulse — DueBook &amp; Challan</title>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9; --card: #ffffff; --text: #0f172a; --muted: #64748b;
+      --border: #cbd5e1; --primary: #4f46e5; --ok: #059669;
+      --ok-bg: #ecfdf5; --danger: #e11d48; --warn: #d97706;
+      --warn-bg: #fffbeb; --dark: #1e293b; --radius: 12px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); padding: 12px; }
+    .wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    .box { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+    h1 { font-size: 1.2rem; }
+    .muted { font-size: 0.82rem; color: var(--muted); }
+    .lbl { display: block; font-size: 0.78rem; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+    button, label.btn { cursor: pointer; border: 1px solid var(--border); background: #fff; color: var(--text); border-radius: 8px; padding: 8px 12px; font-size: 0.85rem; font-weight: 600; display: inline-flex; align-items: center; }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn-dark { background: var(--dark); border-color: var(--dark); color: #fff; }
+    .btn-ok { background: var(--ok-bg); border-color: #a7f3d0; color: var(--ok); padding: 6px 10px; font-size: 0.8rem; }
+    .btn-danger { background: #fff1f2; border-color: #fecdd3; color: var(--danger); padding: 6px 10px; font-size: 0.8rem; }
+    .grid4 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    @media (min-width: 700px) { .grid4 { grid-template-columns: repeat(4, 1fr); } }
+    .val { font-size: 1.25rem; font-weight: 700; margin-top: 4px; }
+    .danger { color: var(--danger); } .ok { color: var(--ok); } .warn { color: var(--warn); }
+    input, select, textarea { width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 0.9rem; background: #fff; color: var(--text); }
+    textarea.cam-edit { min-height: 96px; font-family: ui-monospace, monospace; line-height: 1.45; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    @media (max-width: 600px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+    .panel { display: none; flex-direction: column; gap: 10px; border: 2px solid var(--primary); }
+    .panel.open { display: flex; }
+    .cards { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    @media (min-width: 640px) { .cards { grid-template-columns: repeat(2, 1fr); } }
+    .card { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .badge { background: var(--warn-bg); color: var(--warn); border: 1px solid #fde68a; border-radius: 999px; padding: 1px 6px; font-size: 0.72rem; margin-left: 4px; }
+
+    .memo { border: 2px solid #0f172a; border-radius: 8px; padding: 12px; background: #fff; display: flex; flex-direction: column; gap: 10px; }
+    .memo-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; border-bottom: 2px solid #0f172a; padding-bottom: 8px; }
+    .memo-title { font-size: 1.3rem; font-weight: 800; letter-spacing: 0.5px; }
+    .grids-wrap { display: flex; flex-direction: column; gap: 10px; }
+    .grid-block { border: 1px solid var(--border); border-radius: 8px; padding: 8px; background: #f8fafc; display: flex; flex-direction: column; gap: 6px; }
+    .grid-head { display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; font-weight: 700; color: var(--muted); }
+    .wt-cols { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; width: 100%; }
+    .wt-col { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .wt-cell { text-align: center; padding: 6px 2px; font-size: 0.82rem; border-radius: 5px; min-width: 0; }
+    @media (max-width: 720px) { .wt-cols { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+    .cam-box { background: #f8fafc; border: 1px dashed var(--primary); border-radius: 8px; padding: 10px; display: none; flex-direction: column; gap: 8px; }
+    .cam-box.open { display: flex; }
+    .cam-preview { max-height: 240px; width: auto; max-width: 100%; border-radius: 6px; border: 1px solid var(--border); align-self: flex-start; }
+    .calc-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+    .calc-row { display: flex; justify-content: space-between; gap: 8px; font-size: 0.92rem; }
+    .due-preview { background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 8px; padding: 10px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 0.9rem; }
+    .saved-item { border: 1px solid var(--border); border-radius: 8px; padding: 10px; background: #fff; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .saved-item.active-bill { border-color: var(--primary); background: #eef2ff; }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .wrap > :not(#billPanel), .no-print { display: none !important; }
+      #billPanel { display: flex !important; border: none; padding: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="box row no-print">
+      <div>
+        <h1>KhataPulse</h1>
+        <div class="muted">DueBook &amp; Challan · Auto-Scan (Online) + Offline Fallback</div>
+      </div>
+      <div class="row">
+        <button type="button" class="btn-primary" onclick="openBillPanel()">+ Challan Bill</button>
+        <button type="button" onclick="openSavedPanel()">Saved Bills</button>
+        <button type="button" onclick="openForm()">+ Add Customer</button>
+        <button type="button" class="btn-dark" onclick="exportCSV()">Export CSV</button>
+        <label class="btn" for="csvIn">Import CSV</label>
+        <input id="csvIn" type="file" accept=".csv" style="display:none" onchange="importCSV(event)" />
+        <button type="button" class="btn-danger" onclick="clearAll()">Clear All</button>
+      </div>
+    </div>
+
+    <div id="savedPanel" class="box panel no-print">
+      <div class="row">
+        <div>
+          <strong>Saved Challan Bills</strong>
+          <div class="muted">Open to load, edit, or print</div>
+        </div>
+        <div class="row">
+          <input id="savedPanelSearch" placeholder="Search customer, memo, date, area..." style="max-width:240px" oninput="syncBillSearch(this.value)" />
+          <button type="button" onclick="closePanels()">Close</button>
+        </div>
+      </div>
+      <div id="savedPanelList" style="display:flex;flex-direction:column;gap:8px"></div>
+    </div>
+
+    <div id="billPanel" class="box panel">
+      <div class="row no-print">
+        <div>
+          <strong>Challan / Credit Memo</strong>
+          <div class="muted" id="billEditHint">New blank bill</div>
+        </div>
+        <div class="row">
+          <label class="btn btn-ok" for="camPhotoIn">Camera / Scan</label>
+          <input id="camPhotoIn" type="file" accept="image/*" capture="environment" style="display:none" onchange="openCameraPhoto(event)" />
+          <button type="button" onclick="addGridBlock()">+ Add Grid</button>
+          <button type="button" onclick="removeLastGridBlock()">Remove Grid</button>
+          <button type="button" id="stickToggleBtn" onclick="toggleStickDisplay()">Format: ″</button>
+          <button type="button" class="btn-primary" onclick="newBill()">+ New Bill</button>
+          <button type="button" onclick="openSavedPanel()">Saved Bills</button>
+          <button type="button" onclick="window.print()">Print / PDF</button>
+          <button type="button" onclick="closePanels()">Close</button>
+        </div>
+      </div>
+
+      <div id="camBox" class="cam-box no-print">
+        <div class="row">
+          <strong id="camStatus">Camera Photo → Weight-Wise Grid</strong>
+          <div class="row">
+            <button type="button" class="btn-primary" onclick="addPhotoToGrid()">Add to Grid</button>
+            <button type="button" onclick="document.getElementById('camBox').classList.remove('open')">Hide</button>
+          </div>
+        </div>
+        <img id="camPreviewImg" class="cam-preview" alt="Captured challan photo" style="display:none" />
+        <div class="grid2">
+          <input id="camParty" placeholder="Customer Name (optional)" />
+          <input id="camItem" placeholder="Quality / Item (optional)" />
+        </div>
+        <textarea id="camWeightsText" class="cam-edit" placeholder="Scanned ya manual weights (e.g. 51 50″ 51.5 50/2 48)"></textarea>
+        <div class="row">
+          <select id="camFillMode" style="max-width:220px">
+            <option value="col">Column-wise (replace)</option>
+            <option value="row">Row-wise (replace)</option>
+            <option value="append">Append after existing</option>
+          </select>
+          <button type="button" class="btn-ok" onclick="addPhotoToGrid()">Add to Grid</button>
+        </div>
+      </div>
+
+      <div class="memo">
+        <div class="memo-top">
+          <div style="flex:1;min-width:220px">
+            <div class="memo-title">GUPTA TRADERS</div>
+            <div class="muted">CREDIT MEMO / LORRY CHALLAN</div>
+            <input id="bShopSub" placeholder="Merchant subtitle / address" style="margin-top:4px" />
+          </div>
+          <div style="min-width:180px">
+            <input id="bNo" placeholder="Memo / Bill No." style="margin-bottom:4px" />
+            <input id="bDate" type="date" />
+          </div>
+        </div>
+
+        <div class="grid2">
+          <div>
+            <label class="lbl" for="bParty">Customer Name</label>
+            <input id="bParty" list="customerNames" placeholder="Customer Name" oninput="updateDuePreview()" />
+            <datalist id="customerNames"></datalist>
+          </div>
+          <div>
+            <label class="lbl" for="bArea">Address / Area</label>
+            <input id="bArea" placeholder="Address / Area" />
+          </div>
+        </div>
+        <div class="grid3">
+          <div>
+            <label class="lbl" for="bLorry">Lorry No.</label>
+            <input id="bLorry" placeholder="Lorry No." />
+          </div>
+          <div>
+            <label class="lbl" for="bDriver">Driver's Name</label>
+            <input id="bDriver" placeholder="Driver's Name" />
+          </div>
+          <div>
+            <label class="lbl" for="bMobile">Mobile No.</label>
+            <input id="bMobile" placeholder="Mobile No." />
+          </div>
+        </div>
+
+        <div id="gridsWrap" class="grids-wrap"></div>
+
+        <div class="grid3">
+          <div>
+            <label class="lbl" for="bItem">Quality Type</label>
+            <input id="bItem" placeholder="Quality type" />
+          </div>
+          <div>
+            <label class="lbl" for="bRate">Rate / kg</label>
+            <input id="bRate" type="number" step="0.01" min="0" placeholder="Rate per kg" oninput="calcBill()" />
+          </div>
+          <div>
+            <label class="lbl" for="bLoadRate">Loading Charge / Packet</label>
+            <input id="bLoadRate" type="number" step="0.01" min="0" placeholder="Loading / packet" oninput="calcBill()" />
+          </div>
+        </div>
+        <div class="grid3">
+          <div>
+            <label class="lbl" for="bLoadManual">Manual Loading</label>
+            <input id="bLoadManual" type="number" step="0.01" min="0" placeholder="Manual Loading" oninput="calcBill()" />
+          </div>
+          <div>
+            <label class="lbl" for="bFreight">Freight</label>
+            <input id="bFreight" type="number" step="0.01" min="0" placeholder="Freight" oninput="calcBill()" />
+          </div>
+          <div>
+            <label class="lbl" for="bPage">Page No.</label>
+            <input id="bPage" placeholder="Page no." />
+          </div>
+        </div>
+
+        <div class="calc-box">
+          <div class="calc-row"><span>Packets Count</span><strong id="cPkts"></strong></div>
+          <div class="calc-row"><span>Total Weight</span><strong id="cKg"></strong></div>
+          <div class="calc-row"><span>Item Amount (Kg × Rate)</span><strong id="cItemAmt"></strong></div>
+          <div class="calc-row"><span>Loading Charge</span><strong id="cLoadAmt"></strong></div>
+          <div class="calc-row"><span>Freight</span><strong id="cFreightAmt"></strong></div>
+          <div class="calc-row" style="border-top:1px solid var(--border);padding-top:6px;font-size:1.05rem">
+            <span>Grand Total</span><strong id="cGrand" class="danger"></strong>
+          </div>
+        </div>
+
+        <div class="due-preview no-print">
+          <div>
+            <div class="muted">Customer Due Account</div>
+            <strong id="duePreviewLabel">No customer selected</strong>
+          </div>
+          <div style="text-align:right">
+            <div class="muted" id="dueCurrentText">Current Due: ₹0</div>
+            <strong class="danger" id="dueAfterText">After Bill: ₹0</strong>
+          </div>
+        </div>
+
+        <div>
+          <label class="lbl" for="bBank">Bank / UPI Details</label>
+          <input id="bBank" placeholder="Bank / UPI details" />
+        </div>
+
+        <div class="row no-print">
+          <label class="muted" style="display:flex;gap:6px;align-items:center">
+            <input id="bAddDue" type="checkbox" checked style="width:auto" onchange="updateDuePreview()" />
+            Add Grand Total to Customer Due Account
+          </label>
+          <div class="row">
+            <button type="button" onclick="copyBillText()">Copy Text</button>
+            <button type="button" class="btn-primary" onclick="saveBill()">Save Bill</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="no-print">
+        <div class="row" style="margin-bottom:6px">
+          <strong class="muted">Saved Bills</strong>
+          <input id="billSearch" placeholder="Search customer, memo, date, area..." style="max-width:240px" oninput="syncBillSearch(this.value)" />
+        </div>
+        <div id="billHistory" style="display:flex;flex-direction:column;gap:8px"></div>
+      </div>
+    </div>
+
+    <div id="formPanel" class="box panel no-print">
+      <div class="row">
+        <strong id="formTitle">Add Customer</strong>
+        <button type="button" onclick="closePanels()">Close</button>
+      </div>
+      <input type="hidden" id="editId" />
+      <div class="grid2">
+        <div>
+          <label class="lbl" for="fName">Customer Name</label>
+          <input id="fName" placeholder="Customer Name" />
+        </div>
+        <div>
+          <label class="lbl" for="fArea">Area</label>
+          <input id="fArea" placeholder="Area" />
+        </div>
+      </div>
+      <div class="grid3">
+        <div>
+          <label class="lbl" for="fPage">Page No.</label>
+          <input id="fPage" placeholder="Page no." />
+        </div>
+        <div>
+          <label class="lbl" for="fPhone">Phone</label>
+          <input id="fPhone" placeholder="Phone" />
+        </div>
+        <div>
+          <label class="lbl" for="fDue">Due</label>
+          <input id="fDue" type="number" min="0" placeholder="Due" />
+        </div>
+      </div>
+      <div class="row">
+        <button type="button" class="btn-primary" onclick="saveCustomer()" style="flex:1">Save Customer</button>
+        <button type="button" id="deleteCustBtn" class="btn-danger" style="display:none" onclick="deleteCustomer(Number(document.getElementById('editId').value))">Delete Customer</button>
+      </div>
+    </div>
+
+    <div id="txnPanel" class="box panel no-print">
+      <div class="row">
+        <div>
+          <strong id="txnName"></strong>
+          <div id="txnMeta" class="muted"></div>
+        </div>
+        <button type="button" onclick="closePanels()">Close</button>
+      </div>
+      <div class="grid2">
+        <select id="txnType">
+          <option value="payment">Deposit / Payment (-)</option>
+          <option value="due">Maal / New Due (+)</option>
+        </select>
+        <input id="txnAmt" type="number" min="1" placeholder="Amount" />
+      </div>
+      <input id="txnNote" placeholder="Date / Item / Note" />
+      <button type="button" class="btn-primary" onclick="addTxn()">Save Transaction</button>
+      <div id="txnList" class="muted"></div>
+    </div>
+
+    <div class="grid4 no-print">
+      <div class="box"><div class="muted">Total Due</div><div id="sTotal" class="val danger">₹0</div></div>
+      <div class="box"><div class="muted">Active (&gt; 0)</div><div id="sActive" class="val">0</div></div>
+      <div class="box"><div class="muted">Cleared</div><div id="sCleared" class="val ok">0</div></div>
+      <div class="box" style="cursor:pointer" onclick="openSavedPanel()"><div class="muted">Saved Bills</div><div id="sBills" class="val warn">0</div></div>
+    </div>
+
+    <div class="box grid2 no-print">
+      <input id="q" placeholder="Search name, area, page, phone..." oninput="render()" />
+      <select id="statusFilter" onchange="render()">
+        <option value="">All</option>
+        <option value="pending">Pending (&gt; 0)</option>
+        <option value="high">High (&gt; 1L)</option>
+        <option value="cleared">Cleared (0)</option>
+      </select>
+    </div>
+
+    <div id="list" class="cards no-print"></div>
+  </div>
+
+  <script>
+    const KEY = 'duebook_simple_v2';
+    const BILL_KEY = 'duebook_bills_v1';
+    const WT_COLS = 12, WT_ROWS = 10;
+
+    let data = loadJson(KEY, []);
+    let bills = loadJson(BILL_KEY, []);
+    let activeId = null;
+    let activeBillId = null;
+    let showSticks = true;
+    let gridCount = 0;
+
+    function loadJson(k, fb) { try { const r = localStorage.getItem(k); if (r) return JSON.parse(r); } catch (_) {} return JSON.parse(JSON.stringify(fb)); }
+    function save() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (_) {} }
+    function saveBillsStore() { try { localStorage.setItem(BILL_KEY, JSON.stringify(bills)); } catch (_) {} }
+
+    const fmt = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    const labelOf = (c, i) => (c.name || '').trim() || (c.page ? `Page ${c.page}` : `Customer #${i + 1}`);
+    const goTop = () => window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    function parseStickValue(raw) {
+      const s = String(raw ?? '').trim();
+      if (!s) return 0;
+      const halfMatch = s.match(/^(\d+)\s*\/\s*2$/);
+      if (halfMatch) return Number(halfMatch[1]) + 0.5;
+      const m = s.match(/^(\d+(?:\.\d+)?)\s*(?:″|''|"|”|’’|\|{2})?$/);
+      if (!m) return 0;
+      let val = Number(m[1]);
+      if (/[″''"”’’]|\|{2}/.test(s) && !s.includes('.')) val += 0.5;
+      return val > 0 ? val : 0;
+    }
+
+    function formatStickValue(val) {
+      const n = Number(val || 0);
+      if (!(n > 0)) return '';
+      const whole = Math.floor(n);
+      const frac = Math.round((n - whole) * 10) / 10;
+      if (frac === 0.5) return showSticks ? `${whole}″` : `${whole}.5`;
+      return String(n);
+    }
+
+    function toggleStickDisplay() {
+      showSticks = !showSticks;
+      document.getElementById('stickToggleBtn').textContent = showSticks ? 'Format: ″' : 'Format: .5';
+      setAllGridsData(getAllGridsData());
+      calcBill();
+    }
+
+    function findCustomerByName(name) {
+      const clean = String(name || '').trim().toLowerCase();
+      if (!clean) return null;
+      return data.find(c => String(c.name || '').trim().toLowerCase() === clean) || null;
+    }
+
+    function closePanels() {
+      ['formPanel', 'txnPanel', 'billPanel', 'savedPanel'].forEach(id => document.getElementById(id).classList.remove('open'));
+    }
+
+    function fillCustomerNames() {
+      document.getElementById('customerNames').innerHTML = data
+        .map(c => (c.name || '').trim()).filter(Boolean)
+        .filter((v, i, a) => a.indexOf(v) === i)
+        .map(n => `<option value="${esc(n)}"></option>`).join('');
+    }
+
+    function createGridBlockElement(gIndex) {
+      const block = document.createElement('div');
+      block.className = 'grid-block';
+      block.dataset.grid = String(gIndex);
+
+      const head = document.createElement('div');
+      head.className = 'grid-head';
+      head.innerHTML = `<span>Grid ${gIndex + 1} (12×10)</span><span class="grid-summary">0 pkts · 0 kg</span>`;
+      block.appendChild(head);
+
+      const colsWrap = document.createElement('div');
+      colsWrap.className = 'wt-cols';
+
+      for (let c = 0; c < WT_COLS; c++) {
+        const col = document.createElement('div');
+        col.className = 'wt-col';
+        for (let r = 0; r < WT_ROWS; r++) {
+          const inp = document.createElement('input');
+          inp.type = 'text'; inp.inputMode = 'decimal';
+          inp.className = 'wt-cell'; inp.dataset.grid = String(gIndex); inp.dataset.col = String(c);
+          inp.addEventListener('input', calcBill);
+          inp.addEventListener('blur', () => {
+            const v = parseStickValue(inp.value);
+            inp.value = v ? formatStickValue(v) : '';
+            calcBill();
+          });
+          col.appendChild(inp);
+        }
+        colsWrap.appendChild(col);
+      }
+
+      colsWrap.addEventListener('keydown', (e) => {
+        const inp = e.target;
+        if (!inp.classList || !inp.classList.contains('wt-cell')) return;
+        const g = Number(inp.dataset.grid), col = Number(inp.dataset.col);
+        const cells = Array.from(document.querySelectorAll(`.wt-cell[data-grid="${g}"][data-col="${col}"]`));
+        const row = cells.indexOf(inp);
+        let target = null;
+        if (e.key === 'Enter' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          target = cells[row + 1] || document.querySelector(`.wt-cell[data-grid="${g}"][data-col="${col + 1}"]`) || document.querySelector(`.wt-cell[data-grid="${g + 1}"][data-col="0"]`);
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          target = cells[row - 1] || document.querySelector(`.wt-cell[data-grid="${g - 1}"][data-col="${col}"]`);
+        } else if (e.key === 'ArrowRight') target = document.querySelector(`.wt-cell[data-grid="${g}"][data-col="${col + 1}"]`);
+        else if (e.key === 'ArrowLeft') target = document.querySelector(`.wt-cell[data-grid="${g}"][data-col="${col - 1}"]`);
+        else if (e.key === 'Backspace' && inp.value.trim() === '') {
+          e.preventDefault();
+          if (row > 0) target = cells[row - 1];
+          else if (col > 0) {
+            const prevCells = Array.from(document.querySelectorAll(`.wt-cell[data-grid="${g}"][data-col="${col - 1}"]`));
+            target = prevCells[prevCells.length - 1];
+          } else if (g > 0) {
+            const prevGridCells = Array.from(document.querySelectorAll(`.wt-cell[data-grid="${g - 1}"]`));
+            target = prevGridCells[prevGridCells.length - 1];
+          }
+        }
+        if (target) { target.focus(); target.select?.(); }
+      });
+
+      block.appendChild(colsWrap);
+      return block;
+    }
+
+    function ensureGridsCount(count) {
+      const wrap = document.getElementById('gridsWrap');
+      const targetCount = Math.max(1, Number(count || 1));
+      while (gridCount < targetCount) { wrap.appendChild(createGridBlockElement(gridCount)); gridCount++; }
+      while (gridCount > targetCount && gridCount > 1) { wrap.removeChild(wrap.lastElementChild); gridCount--; }
+    }
+
+    function addGridBlock() {
+      ensureGridsCount(gridCount + 1);
+      const lastCell = document.querySelector(`.wt-cell[data-grid="${gridCount - 1}"]`);
+      lastCell?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      lastCell?.focus();
+      calcBill();
+    }
+
+    function removeLastGridBlock() { if (gridCount > 1) { ensureGridsCount(gridCount - 1); calcBill(); } }
+
+    function getAllGridsData() {
+      ensureGridsCount(gridCount || 1);
+      const grids = [];
+      for (let g = 0; g < gridCount; g++) {
+        const cols = Array.from({ length: WT_COLS }, () => []);
+        document.querySelectorAll(`.wt-cell[data-grid="${g}"]`).forEach(inp => {
+          const v = parseStickValue(inp.value);
+          if (v > 0) cols[Number(inp.dataset.col)].push(v);
+        });
+        grids.push(cols);
+      }
+      return grids;
+    }
+
+    function setAllGridsData(gridsData = []) {
+      const list = Array.isArray(gridsData) && gridsData.length ? gridsData : [Array.from({ length: WT_COLS }, () => [])];
+      ensureGridsCount(list.length);
+      document.querySelectorAll('.wt-cell').forEach(inp => { inp.value = ''; });
+      list.forEach((colsData, g) => {
+        for (let c = 0; c < WT_COLS; c++) {
+          const vals = Array.isArray(colsData?.[c]) ? colsData[c] : [];
+          const colInputs = document.querySelectorAll(`.wt-cell[data-grid="${g}"][data-col="${c}"]`);
+          vals.slice(0, WT_ROWS).forEach((v, r) => {
+            const num = parseStickValue(v);
+            if (colInputs[r] && num > 0) colInputs[r].value = formatStickValue(num);
+          });
+        }
+      });
+    }
+
+    async function openCameraPhoto(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const box = document.getElementById('camBox');
+      const img = document.getElementById('camPreviewImg');
+      const status = document.getElementById('camStatus');
+      box.classList.add('open');
+      status.textContent = 'Photo scan ho rahi hai...';
+
+      const reader = new FileReader();
+      reader.onload = () => { img.src = String(reader.result || ''); img.style.display = 'block'; };
+      reader.readAsDataURL(file);
+
+      try {
+        if (!navigator.onLine || !window.Tesseract) throw new Error('offline');
+        const { data: ocr } = await Tesseract.recognize(file, 'eng');
+        const text = String(ocr?.text || '');
+        const tokens = text.match(/\d+\s*\/\s*2|\d+(?:\.\d+)?\s*(?:″|''|"|”|’’|\|{2})?/g) || [];
+        document.getElementById('camWeightsText').value = tokens.join(' ');
+        if (tokens.length) {
+          addPhotoToGrid();
+          status.textContent = 'Auto-fill ho gaya — total weight check karein';
+        } else {
+          status.textContent = 'Numbers saaf nahi aaye — neeche likh kar Add to Grid dabayein';
+        }
+      } catch (_) {
+        status.textContent = 'Offline hai — weights neeche likh kar Add to Grid dabayein';
+      } finally {
+        e.target.value = '';
+      }
+    }
+
+    function addPhotoToGrid() {
+      const party = document.getElementById('camParty').value.trim();
+      const item = document.getElementById('camItem').value.trim();
+      const raw = document.getElementById('camWeightsText').value.trim();
+      const mode = document.getElementById('camFillMode').value;
+
+      if (party) document.getElementById('bParty').value = party;
+      if (item) document.getElementById('bItem').value = item;
+
+      const tokens = raw.match(/\d+\s*\/\s*2|\d+(?:\.\d+)?\s*(?:″|''|"|”|’’|\|{2})?/g) || [];
+      const nums = tokens.map(parseStickValue).filter(v => v > 0);
+      const cap = WT_COLS * WT_ROWS;
+
+      if (nums.length) {
+        const grids = getAllGridsData();
+        if (mode === 'append') {
+          const flat = grids.flatMap(cols => cols.flat()).concat(nums);
+          const needed = Math.max(1, Math.ceil(flat.length / cap));
+          const nextGrids = Array.from({ length: needed }, () => Array.from({ length: WT_COLS }, () => []));
+          flat.forEach((v, idx) => {
+            const g = Math.floor(idx / cap);
+            const localIdx = idx % cap;
+            nextGrids[g][Math.floor(localIdx / WT_ROWS)].push(v);
+          });
+          setAllGridsData(nextGrids);
+        } else {
+          const needed = Math.max(gridCount, Math.ceil(nums.length / cap));
+          while (grids.length < needed) grids.push(Array.from({ length: WT_COLS }, () => []));
+          nums.forEach((v, idx) => {
+            const g = Math.floor(idx / cap), localIdx = idx % cap;
+            if (mode === 'row') {
+              const r = Math.floor(localIdx / WT_COLS), c = localIdx % WT_COLS;
+              if (r < WT_ROWS) grids[g][c][r] = v;
+            } else {
+              grids[g][Math.floor(localIdx / WT_ROWS)].push(v);
+            }
+          });
+          setAllGridsData(grids);
+        }
+        calcBill();
+      }
+
+      document.getElementById('camBox').classList.remove('open');
+      const firstCell = document.querySelector('.wt-cell');
+      firstCell?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      firstCell?.focus();
+    }
+
+    function updateDuePreview(grandOverride = null) {
+      const party = document.getElementById('bParty').value.trim();
+      const addDue = document.getElementById('bAddDue').checked;
+      const grand = grandOverride !== null ? grandOverride : calcBill(true).grand;
+      const addAmt = Math.round(Number(grand || 0));
+      const cust = findCustomerByName(party);
+      if (!party) {
+        document.getElementById('duePreviewLabel').textContent = 'No customer selected';
+        document.getElementById('dueCurrentText').textContent = 'Current Due: ₹0';
+        document.getElementById('dueAfterText').textContent = 'After Bill: ₹0';
+        return;
+      }
+      const curDue = Number(cust ? cust.due || 0 : 0);
+      const nextDue = (addDue && !activeBillId) ? curDue + addAmt : curDue;
+      document.getElementById('duePreviewLabel').textContent = cust ? `${cust.name}${cust.page ? ' · Page ' + cust.page : ''}` : `${party} (New Account)`;
+      document.getElementById('dueCurrentText').textContent = `Current Due: ${fmt(curDue)}`;
+      document.getElementById('dueAfterText').textContent = `After Bill: ${fmt(nextDue)}`;
+    }
+
+    function calcBill(skipPreview = false) {
+      const grids = getAllGridsData();
+      let pkts = 0, kg = 0;
+      grids.forEach((cols, g) => {
+        const vals = cols.flat(), gPkts = vals.length, gKg = vals.reduce((a, b) => a + b, 0);
+        pkts += gPkts; kg += gKg;
+        const sumEl = document.querySelector(`.grid-block[data-grid="${g}"] .grid-summary`);
+        if (sumEl) sumEl.textContent = `${gPkts} pkts · ${formatStickValue(gKg) || gKg} kg`;
+      });
+      const rate = Number(document.getElementById('bRate').value || 0);
+      const loadRate = Number(document.getElementById('bLoadRate').value || 0);
+      const loadManual = Number(document.getElementById('bLoadManual').value || 0);
+      const freight = Number(document.getElementById('bFreight').value || 0);
+      const itemAmt = kg * rate, loadAmt = loadManual > 0 ? loadManual : pkts * loadRate, grand = itemAmt + loadAmt + freight;
+      document.getElementById('cPkts').textContent = pkts ? String(pkts) : '';
+      document.getElementById('cKg').textContent = kg ? `${formatStickValue(kg) || kg} kg` : '';
+      document.getElementById('cItemAmt').textContent = itemAmt ? fmt(itemAmt) : '';
+      document.getElementById('cLoadAmt').textContent = loadAmt ? fmt(loadAmt) : '';
+      document.getElementById('cFreightAmt').textContent = freight ? fmt(freight) : '';
+      document.getElementById('cGrand').textContent = grand ? fmt(grand) : '';
+      if (!skipPreview) updateDuePreview(grand);
+      return { grids, pkts, kg, rate, loadRate, loadManual, itemAmt, loadAmt, freight, grand };
+    }
+
+    function newBill() {
+      activeBillId = null;
+      ['bNo','bParty','bArea','bLorry','bDriver','bMobile','bItem','bRate','bLoadRate','bLoadManual','bFreight','bPage','bBank','camParty','camItem','camWeightsText'].forEach(id => document.getElementById(id).value = '');
+      document.getElementById('bDate').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('bAddDue').checked = true;
+      document.getElementById('billEditHint').textContent = 'New blank bill';
+      setAllGridsData([]); calcBill(); renderBills(); goTop();
+    }
+
+    function openBillPanel() {
+      closePanels(); ensureGridsCount(gridCount || 1); fillCustomerNames();
+      if (!activeBillId && !document.getElementById('bDate').value) document.getElementById('bDate').value = new Date().toISOString().slice(0, 10);
+      calcBill(); renderBills(); document.getElementById('billPanel').classList.add('open'); goTop();
+    }
+
+    function openSavedPanel() { closePanels(); renderBills(); document.getElementById('savedPanel').classList.add('open'); goTop(); }
+    function syncBillSearch(val) {
+      const a = document.getElementById('billSearch'), b = document.getElementById('savedPanelSearch');
+      if (a && a.value !== val) a.value = val;
+      if (b && b.value !== val) b.value = val;
+      renderBills();
+    }
+
+    function copyBillText() {
+      const c = calcBill();
+      const txt = `GUPTA TRADERS | Memo: ${document.getElementById('bNo').value} | Name: ${document.getElementById('bParty').value} | Pkts: ${c.pkts} | Wt: ${c.kg} kg | Grand Total: ${c.grand}`;
+      navigator.clipboard?.writeText(txt).catch(() => {});
+      alert('Bill text copied.');
+    }
+
+    function saveBill() {
+      const calc = calcBill();
+      const party = document.getElementById('bParty').value.trim();
+      const area = document.getElementById('bArea').value.trim();
+      const page = document.getElementById('bPage').value.trim();
+      const mobile = document.getElementById('bMobile').value.trim();
+      const item = document.getElementById('bItem').value.trim();
+      const memoNo = document.getElementById('bNo').value.trim();
+      const billDate = document.getElementById('bDate').value || new Date().toISOString().slice(0, 10);
+      const addDue = document.getElementById('bAddDue').checked;
+      const isEdit = Boolean(activeBillId);
+      const addAmt = Math.round(Number(calc.grand || 0));
+
+      let cust = findCustomerByName(party);
+      if (!isEdit && addDue && party && addAmt > 0) {
+        if (!cust) { cust = { id: Date.now() + 1, name: party, area, page, phone: mobile, due: 0, txns: [] }; data.unshift(cust); }
+        cust.due = Number(cust.due || 0) + addAmt;
+        cust.txns = cust.txns || [];
+        cust.txns.push({ type: 'due', amount: addAmt, note: `Challan ${memoNo || '-'} · ${item || 'Item'} (${calc.pkts} pkts, ${calc.kg} kg)`, date: billDate });
+        save();
+      }
+
+      const bill = {
+        id: activeBillId || Date.now(), customerId: cust ? cust.id : null,
+        shopSub: document.getElementById('bShopSub').value.trim(), no: memoNo, date: billDate, party, area, page,
+        lorry: document.getElementById('bLorry').value.trim(), driver: document.getElementById('bDriver').value.trim(),
+        mobile, item, bank: document.getElementById('bBank').value.trim(),
+        grids: calc.grids, cols: calc.grids[0] || [], pkts: calc.pkts, kg: calc.kg, rate: calc.rate,
+        loadRate: calc.loadRate, loadManual: calc.loadManual, itemAmt: calc.itemAmt, loadAmt: calc.loadAmt, freight: calc.freight, grand: calc.grand
+      };
+
+      if (isEdit) { const i = bills.findIndex(x => x.id === activeBillId); if (i > -1) bills[i] = bill; }
+      else { bills.unshift(bill); activeBillId = bill.id; }
+
+      saveBillsStore(); fillCustomerNames(); updateDuePreview(calc.grand);
+      document.getElementById('billEditHint').textContent = `Saved: ${party || 'Bill'} · Memo ${memoNo || '-'}`;
+      renderBills(); render();
+      alert(isEdit ? 'Bill updated.' : (cust ? `Added ${fmt(addAmt)} to ${cust.name} due (Total: ${fmt(cust.due)}).` : 'Bill saved.'));
+    }
+
+    function loadBill(id) {
+      const b = bills.find(x => x.id === id);
+      if (!b) return;
+      activeBillId = b.id;
+      closePanels(); document.getElementById('billPanel').classList.add('open');
+      ['bShopSub','bNo','bDate','bParty','bArea','bLorry','bDriver','bMobile','bItem','bBank','bPage'].forEach(elId => {
+        const map = { bShopSub:'shopSub', bNo:'no', bDate:'date', bParty:'party', bArea:'area', bLorry:'lorry', bDriver:'driver', bMobile:'mobile', bItem:'item', bBank:'bank', bPage:'page' };
+        document.getElementById(elId).value = b[map[elId]] || '';
+      });
+      document.getElementById('bRate').value = b.rate || '';
+      document.getElementById('bLoadRate').value = b.loadRate || '';
+      document.getElementById('bLoadManual').value = b.loadManual || '';
+      document.getElementById('bFreight').value = b.freight || '';
+      document.getElementById('bAddDue').checked = false;
+      document.getElementById('billEditHint').textContent = `Editing: ${b.party || 'Bill'} · Memo ${b.no || '-'}`;
+      const grids = Array.isArray(b.grids) && b.grids.length ? b.grids : (b.cols ? [b.cols] : []);
+      setAllGridsData(grids); calcBill(); renderBills(); goTop();
+    }
+
+    function deleteBill(id) {
+      if (!confirm('Delete this bill?')) return;
+      bills = bills.filter(x => x.id !== id);
+      if (activeBillId === id) newBill();
+      saveBillsStore(); renderBills(); render();
+    }
+
+    function renderBills() {
+      const q = (document.getElementById('billSearch')?.value || '').trim().toLowerCase();
+      const rows = bills.filter(b => !q || [b.party,b.no,b.date,b.area,b.item].some(v => String(v||'').toLowerCase().includes(q)));
+      const html = rows.length ? rows.map(b => `
+        <div class="saved-item ${b.id === activeBillId ? 'active-bill' : ''}">
+          <div>
+            <strong>${esc(b.party || 'No Name')}</strong> · Memo ${esc(b.no || '-')} · ${esc(b.date || '-')}
+            <div class="muted">${esc(b.area || '')} · ${b.pkts || 0} pkts · ${b.kg || 0} kg</div>
+          </div>
+          <div class="row">
+            <strong class="danger">${fmt(b.grand)}</strong>
+            <button type="button" class="btn-ok" onclick="loadBill(${b.id})">Open</button>
+            <button type="button" class="btn-danger" onclick="deleteBill(${b.id})">Delete</button>
+          </div>
+        </div>
+      `).join('') : '<div class="muted">No saved bills.</div>';
+      document.getElementById('billHistory').innerHTML = html;
+      document.getElementById('savedPanelList').innerHTML = html;
+    }
+
+    function openForm(id = null) {
+      closePanels();
+      const c = id ? data.find(x => x.id === id) : null;
+      document.getElementById('formTitle').textContent = c ? 'Edit Customer' : 'Add Customer';
+      document.getElementById('editId').value = c ? c.id : '';
+      document.getElementById('fName').value = c ? (c.name || '') : '';
+      document.getElementById('fArea').value = c ? (c.area || '') : '';
+      document.getElementById('fPage').value = c ? (c.page || '') : '';
+      document.getElementById('fPhone').value = c ? (c.phone || '') : '';
+      document.getElementById('fDue').value = c ? (c.due || 0) : '';
+      document.getElementById('deleteCustBtn').style.display = c ? 'inline-flex' : 'none';
+      document.getElementById('formPanel').classList.add('open'); goTop();
+    }
+
+    function saveCustomer() {
+      const item = { name: document.getElementById('fName').value.trim(), area: document.getElementById('fArea').value.trim(), page: document.getElementById('fPage').value.trim(), phone: document.getElementById('fPhone').value.trim(), due: Number(document.getElementById('fDue').value || 0) };
+      const id = document.getElementById('editId').value;
+      if (id) { const i = data.findIndex(x => x.id === Number(id)); if (i > -1) data[i] = { ...data[i], ...item }; }
+      else data.unshift({ id: Date.now(), txns: [], ...item });
+      save(); fillCustomerNames(); closePanels(); updateDuePreview(); render();
+    }
+
+    function deleteCustomer(id) {
+      const c = data.find(x => x.id === Number(id));
+      if (!c) return;
+      const name = (c.name || '').trim() || (c.page ? `Page ${c.page}` : 'this customer');
+      if (!confirm(`Delete ${name}?`)) return;
+      data = data.filter(x => x.id !== Number(id));
+      if (activeId === Number(id)) activeId = null;
+      save(); fillCustomerNames(); closePanels(); updateDuePreview(); render();
+    }
+
+    function openTxn(id) {
+      const idx = data.findIndex(x => x.id === id), c = idx > -1 ? data[idx] : null;
+      if (!c) return;
+      activeId = id; closePanels();
+      document.getElementById('txnName').textContent = labelOf(c, idx);
+      document.getElementById('txnMeta').textContent = `${c.area || ''} · Due ${fmt(c.due)}`;
+      document.getElementById('txnList').innerHTML = (c.txns || []).slice().reverse().map(t => `<div style="padding:6px 0;border-top:1px solid #e2e8f0">${t.type === 'payment' ? 'Deposit -' : 'Maal +'}${fmt(t.amount)} · ${esc(t.note || '')} (${esc(t.date)})</div>`).join('') || 'No history yet.';
+      document.getElementById('txnPanel').classList.add('open'); goTop();
+    }
+
+    function addTxn() {
+      const c = data.find(x => x.id === activeId), amt = Number(document.getElementById('txnAmt').value || 0);
+      if (!c || amt <= 0) return;
+      const type = document.getElementById('txnType').value, note = document.getElementById('txnNote').value.trim();
+      c.due = type === 'payment' ? Math.max(0, Number(c.due || 0) - amt) : Number(c.due || 0) + amt;
+      c.txns = c.txns || []; c.txns.push({ type, amount: amt, note, date: new Date().toISOString().slice(0, 10) });
+      document.getElementById('txnAmt').value = ''; document.getElementById('txnNote').value = '';
+      save(); openTxn(c.id); render();
+    }
+
+    function exportCSV() {
+      const csv = [['Name','Area','Page','Phone','Due'], ...data.map(c => [c.name,c.area,c.page,c.phone,c.due])].map(r => r.map(v => `"${String(v ?? '').replace(/"/g,'""')}"`).join(',')).join('\n');
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'khatapulse-ledger.csv'; a.click();
+    }
+
+    function importCSV(e) {
+      const f = e.target.files[0]; if (!f) return;
+      const rd = new FileReader();
+      rd.onload = () => {
+        const lines = String(rd.result || '').split(/\r?\n/).filter(Boolean).slice(1);
+        const rows = lines.map((l, i) => { const p = l.split(',').map(s => s.replace(/^"|"$/g,'').trim()); return (p[0]||p[1]||p[2]) ? { id: Date.now()+i, name: p[0]||'', area: p[1]||'', page: p[2]||'', phone: p[3]||'', due: Number(p[4])||0, txns: [] } : null; }).filter(Boolean);
+        if (rows.length) { data = rows; save(); fillCustomerNames(); render(); }
+      };
+      rd.readAsText(f); e.target.value = '';
+    }
+
+    function clearAll() {
+      if (!confirm('Delete all customers and saved bills?')) return;
+      data = []; bills = []; activeId = null; activeBillId = null;
+      save(); saveBillsStore(); fillCustomerNames(); newBill(); render();
+    }
+
+    function render() {
+      const q = document.getElementById('q').value.trim().toLowerCase(), st = document.getElementById('statusFilter').value, pages = {};
+      data.forEach(c => { const p = String(c.page||'').trim(); if (p) pages[p] = (pages[p]||0)+1; });
+      document.getElementById('sTotal').textContent = fmt(data.reduce((s,c)=>s+Number(c.due||0),0));
+      document.getElementById('sActive').textContent = String(data.filter(c=>c.due>0).length);
+      document.getElementById('sCleared').textContent = String(data.filter(c=>c.due===0).length);
+      document.getElementById('sBills').textContent = String(bills.length);
+      const rows = data.map((c, idx) => ({ c, idx })).filter(({ c, idx }) => {
+        const mq = !q || [c.name,c.area,c.page,c.phone,labelOf(c,idx)].some(v=>String(v||'').toLowerCase().includes(q));
+        const ms = !st || (st==='cleared'&&c.due===0) || (st==='pending'&&c.due>0) || (st==='high'&&c.due>100000);
+        return mq && ms;
+      });
+      document.getElementById('list').innerHTML = rows.map(({ c, idx }) => {
+        const cls = c.due>100000?'warn':c.due>0?'danger':'ok';
+        const dup = c.page && pages[String(c.page).trim()]>1 ? '<span class="badge">dup</span>' : '';
+        return `<div class="card"><div class="row"><div><strong>${esc(labelOf(c, idx))}${dup}</strong><div class="muted">${esc(c.area||'')} · ${c.page ? 'Page '+esc(c.page) : ''}</div></div><div class="${cls}" style="font-weight:700">${fmt(c.due)}</div></div><div class="row"><span class="muted">${esc(c.phone||'')}</span><div class="row"><button class="btn-ok" onclick="openTxn(${c.id})">Ledger</button><button onclick="openForm(${c.id})">Edit</button><button class="btn-danger" onclick="deleteCustomer(${c.id})">Delete</button></div></div></div>`;
+      }).join('');
+    }
+
+    ensureGridsCount(1); fillCustomerNames(); renderBills(); render(); updateDuePreview();
+  </script>
+</body>
+</html>
